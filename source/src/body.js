@@ -7,7 +7,7 @@ import { sin, cos, atan2, exp, log, acos, hypot } from './num.js'; const { sqrt,
 export const build = (o = {}) => ({ size: 1, fat: 0, leg: 1, legR: 1, head: 1, wide: 1, ear: 1, earW: 1, muzzle: 1, cheek: 1, neck: 1, tail: 1, tailR: 1, eye: 1, torn: 0, ...o });
 
 // ---- pose: a list of numbers, so that two poses can be mixed ----
-export const KEYS = ['px', 'py', 'pa', 'cx', 'cy', 'ca', 'arch', 'wide', 'hx', 'hy', 'hz', 'yaw', 'pitch', 'roll', 'flx', 'fly', 'flz', 'fla', 'frx', 'fry', 'frz', 'fra', 'hlx', 'hly', 'hlz', 'hla', 'hrx', 'hry', 'hrz', 'hra', 'elbow', 'knee', 'te', 'ta', 'tec', 'tac', 'tecc', 'turn', 'earL', 'earR', 'flatL', 'flatR', 'breath', 'bend'];
+export const KEYS = ['px', 'py', 'pa', 'cx', 'cy', 'ca', 'arch', 'wide', 'hx', 'hy', 'hz', 'yaw', 'pitch', 'roll', 'flx', 'fly', 'flz', 'fla', 'frx', 'fry', 'frz', 'fra', 'hlx', 'hly', 'hlz', 'hla', 'hrx', 'hry', 'hrz', 'hra', 'elbow', 'knee', 'te', 'ta', 'tec', 'tac', 'tecc', 'turn', 'earL', 'earR', 'flatL', 'flatR', 'breath', 'bend', 'kneeY', 'kneeW'];
 export const K = Object.fromEntries(KEYS.map((k, i) => [k, i])), NK = KEYS.length;
 const D = PI / 180, both = (f, h) => { const o = {}; [['fl', -1], ['fr', 1]].forEach(([n, s]) => { o[n + 'x'] = f[0]; o[n + 'y'] = f[1]; o[n + 'z'] = f[2] * s; o[n + 'a'] = f[3]; }); [['hl', -1], ['hr', 1]].forEach(([n, s]) => { o[n + 'x'] = h[0]; o[n + 'y'] = h[1]; o[n + 'z'] = h[2] * s; o[n + 'a'] = h[3]; }); return o; };
 // px py pa: hips and their slope. cx cy ca: chest. h..: head and where it looks. f/h l/r: paws. te ta: where the tail starts to go (up, to the right), tec tac: how it bends
@@ -18,6 +18,8 @@ export const POSES = {
   sit: (b) => ({ px: -6.9, py: 6.0 + b.fat * 1.2, pa: 52 * D, cx: 1.7, cy: 6.6 + 12.2 * b.leg + b.fat, ca: 66 * D, arch: 1.5 + b.fat * .6, wide: .10, hx: 6.0, hy: 14.0 + 13.6 * b.leg + 2.6 * b.neck, pitch: -5 * D, ...both([5.9, 0, 2.3, 74 * D], [3.4 + b.fat, 0, 5.2 + b.fat, 5 * D]), elbow: .12, knee: .85, te: -40 * D, tec: 10 * D, tecc: 0, ta: 38 * D, tac: 21 * D }),
   loaf: (b) => ({ px: -7.6, py: 7.7 + b.fat * 1.3, pa: 34 * D, cx: 5.6, cy: 8.1 + b.fat * 1.0, ca: -4 * D, arch: .8 + b.fat * .4, wide: .22, hx: 12.6 + .7 * b.neck, hy: 14.6 + b.fat * 1.0 + 1.3 * b.neck, pitch: -4 * D, ...both([8.6, .1, 3.2, 3 * D], [1.0, 0, 5.2 + b.fat * 1.6, 3 * D]), elbow: .8, knee: 1.0, te: -46 * D, tec: 12 * D, tecc: 0, ta: 52 * D, tac: 22 * D }),
 };
+// a thin cat that has folded its legs close to the body (else its elbows look like wings). Nobody's cat is shown like this; the black cats of visitors also feel like this
+POSES.tuck = (b) => ({ ...POSES.loaf(b), elbow: .05, knee: .12, kneeY: -.40 });
 export function pose(b, name, o) { const p = new Float64Array(NK), s = { ...POSES[name](b), ...o }; for (const k in s) if (k in K) p[K[k]] = s[k]; return p; }
 export const mix = (a, b, t, o = new Float64Array(NK)) => { for (let i = 0; i < NK; i++) o[i] = a[i] + (b[i] - a[i]) * t; return o; };
 
@@ -33,6 +35,9 @@ export const S0 = new Float64Array(NP), S1 = new Float64Array(NP); L.forEach((n,
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a) => sqrt(dot(a, a)), nor = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 // two bones between a and c: where is the joint?
 function joint(a, c, l1, l2, pole) { const v = sub(c, a), d = max(.1, len(v)), u = nor(v), dd = min(d, (l1 + l2) * .999), x = (l1 * l1 - l2 * l2 + dd * dd) / (2 * dd), h = sqrt(max(0, l1 * l1 - x * x)); let p = add(pole, u, -dot(pole, u)); p = nor(p); return add(add(a, u, x * d / dd), p, h); }
+
+// where a knee looks. w = 1, only in a walking cat: forward, at right angles to the leg, however far the foot is behind (w = 0 in every pose that the simulation knows)
+function bow(a, c, y, side, w, s) { if (!w) return [1, y, side * s]; const X = c[0] - a[0], Y = c[1] - a[1], m = max(.1, sqrt(X * X + Y * Y)), k = Y < 0 ? 1 : -1; return [1 - w - Y * k / m * w, y * (1 - w) + X * k / m * w, (side * (1 - w) + .20 * w) * s]; }
 
 export const newRig = () => ({ A: new Float64Array(NP * 12), head: { o: [0, 0, 0], f: [1, 0, 0], u: [0, 1, 0], r: [0, 0, 1] }, axis: new Float64Array(3 * 18), ears: [null, null], low: 0 });
 // A holds for every shape: ax ay az ra  bx by bz rb  sx sy sz w   (metres)
@@ -61,10 +66,11 @@ export function rig(b, q, R = newRig()) {
     const T = [q[i], q[i + 1], q[i + 2]], a = q[i + 3], bl = [T[0] - 1.9 * lr, T[1] + 1.12 * lr, T[2]], wr = [bl[0] - 2.5 * g * cos(a), bl[1] + 2.5 * g * sin(a), bl[2] - .15 * s], side = zc, sh = add(add(add(s3, dc, 1.4), n3, -1.1), side, (3.1 + f * .7 - thin * .35) * s), top = add(add(add(s3, dc, -3.4), n3, 3.7 + f * .7), side, (1.7 + f * .3) * s), el = joint(sh, wr, 8.0 * g, 8.6 * g, [-1, -.12, out * s]);
     put('blade' + n, top, 1.75 + f * .7 - thin * .2, sh, 2.45 + f * .7 - thin * .4, side, .8); put('arm' + n, sh, 2.45 * lr + f * .4, el, 1.5 * lr, side, .85); put('fore' + n, el, 1.5 * lr, wr, 1.0 * lr, side, .95); put('paw' + n, wr, 1.02 * lr, bl, 1.12 * lr, side, 1.1); put('toes' + n, bl, 1.12 * lr, [T[0] - .75 * lr, T[1] + .92 * lr, T[2] + .1 * s], .92 * lr, side, 1.32); }
   for (const [n, s, i] of [['L', -1, K.hlx], ['R', 1, K.hrx]]) {
-    const T = [q[i], q[i + 1], q[i + 2]], a = q[i + 3], bl = [T[0] - 2.1 * lr, T[1] + 1.1 * lr, T[2]], hk = [bl[0] - 5.4 * g * cos(a), bl[1] + 5.4 * g * sin(a) + .1, bl[2] + .1 * s], hp0 = add(add(s0, n0, -.7), Z, (2.7 + f * .9 - thin * .3) * s), kn = joint(hp0, hk, 9.0 * g, 9.4 * g, [1, .35, ko * s]);
+    const T = [q[i], q[i + 1], q[i + 2]], a = q[i + 3], bl = [T[0] - 2.1 * lr, T[1] + 1.1 * lr, T[2]], hk = [bl[0] - 5.4 * g * cos(a), bl[1] + 5.4 * g * sin(a) + .1, bl[2] + .1 * s], hp0 = add(add(s0, n0, -.7), Z, (2.7 + f * .9 - thin * .3) * s), kn = joint(hp0, hk, 9.0 * g, 9.4 * g, bow(hp0, hk, .35 + q[K.kneeY], ko, q[K.kneeW], s));
     put('ham' + n, add(add(hp0, dp, -1.6), n0, .3), 3.3 + f * 1.0 - thin * .8, lerp(hp0, kn, .62), 2.6 * lr + f * .5 - thin * .4, Z, .8); put('thigh' + n, hp0, 3.6 + f * 1.1 - thin * .8, kn, 2.15 * lr + f * .3 - thin * .2, Z, .76); put('shank' + n, kn, 1.95 * lr, hk, 1.0 * lr, Z, .85); put('heel' + n, hk, 1.0 * lr, bl, 1.05 * lr, Z, .95); put('foot' + n, bl, 1.12 * lr, [T[0] - .75 * lr, T[1] + .92 * lr, T[2] + .1 * s], .92 * lr, Z, 1.32); }
   // tail
-  let p = add(add(s0, dp, -5.6 - f * .5), n0, 1.3), e = q[K.te], z = q[K.ta]; const TL = 3.95 * b.tail; if (q[2] > .6) p = add(add(s0, dp, -4.6), n0, .6); const tail = [p]; for (let i = 0; i < 7; i++) { const d = [-cos(e) * cos(z), sin(e), cos(e) * sin(z)], rr = (1.42 - .06 * i) * b.tailR; let c = add(p, d, TL); if (c[1] < rr + .05) { c[1] = rr + .05; c = add(p, nor(sub(c, p)), TL); c[1] = max(c[1], rr + .05); } put('t' + i, p, (1.45 - .06 * i) * b.tailR, c, (1.42 - .075 * (i + (i === 6))) * b.tailR, Z, 1); p = c; tail.push(p); e += q[K.tec] + i * q[K.tecc]; z += q[K.tac]; }
+  let p = add(add(s0, dp, -5.6 - f * .5), n0, 1.3), e = q[K.te], z = q[K.ta]; const TL = 3.95 * b.tail; if (q[2] > .6) p = add(add(s0, dp, -4.6), n0, .6); const tail = [p]; for (let i = 0; i < 7; i++) { const d = [-cos(e) * cos(z), sin(e), cos(e) * sin(z)], rr = (1.42 - .06 * i) * b.tailR; let c = add(p, d, TL); if (c[1] < rr + .05) { c[1] = rr + .05; c = add(p, nor(sub(c, p)), TL); c[1] = max(c[1], rr + .05); } p = c; tail.push(p); e += q[K.tec] + i * q[K.tecc]; z += q[K.tac]; }
+  R.rope?.(tail, TL, b.tailR); /* only in the picture, see catview.js */ for (let i = 0; i < 7; i++) put('t' + i, tail[i], (1.45 - .06 * i) * b.tailR, tail[i + 1], (1.42 - .075 * (i + (i === 6))) * b.tailR, Z, 1);
   void low; void acos; void hypot;
   // the line inside the body from the nose to the tip of the tail, for "where"
   const ax = [hd(2.6 + 1.7 * M, -.45, 0), hd(1.7, -.2, 0), hd(-1.2, .3, 0), lerp(occ, nb, .55), s3, s2, sp(.5), s1, s0, tail[0], ...tail.slice(1)]; for (let i = 0; i < ax.length; i++) for (let k = 0; k < 3; k++) R.axis[i * 3 + k] = ax[i][k] * U; R.up = [hup, hup, hup, nor(add(hup, n3)), n3, n2, nrm(.5), n1, n0, n0]; R.na = ax.length; return R;

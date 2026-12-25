@@ -1,4 +1,4 @@
-// arm.js - the arm as a machine. Six equal hobby servos: five joints and one that opens the mitten.
+// arm.js - the arm as a machine. Six hobby servos, four big ones and two small ones: five joints and one that opens the mitten.
 // To lay a palm flat on a cat one needs five numbers: three for the place, two for the way it faces. The arm has exactly these five joints, so there is one answer
 // (two, if the hand may come from above or from below), it can be written down, and there is no wrist that suddenly has to spin.
 //   0 turn       the whole arm on its base

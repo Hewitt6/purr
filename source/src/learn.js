@@ -1,6 +1,6 @@
 // learn.js - how the arm learns: the cross-entropy method, one of the oldest and simplest ways there is.
 //   1. Draw a try: seventeen numbers near what is known so far (mean), more or less far away (spread).
-//   2. Do it, listen, write down how many seconds of purr were heard.
+//   2. Do it, listen, write down how much purr arrived in the palm: its strength times the seconds it lasted.
 //   3. Look at the few best tries in memory. Their middle is the new mean, their differences are the new spread. Old luck counts a little less every time.
 //   Now and then it tries a new idea instead. And the longer nothing has purred, the more often it forgets all it knows and tries something completely different.
 // No gradients, no network, no table of right answers. The learner never sees the cat's taste, only the seconds.
@@ -12,7 +12,7 @@ export const LEARN = { keep: 6, fade: .985, floor: .07, roof: .85, idea: .1, cal
 export class Learner {
   constructor(r, prior = NEWBORN(), o = {}) { this.r = r; this.o = { ...LEARN, ...o }; this.m = Float64Array.from(prior.m); this.s = Float64Array.from(prior.s); this.m0 = Float64Array.from(prior.m); this.s0 = Float64Array.from(prior.s); this.mem = []; this.n = 0; this.dry = 0; }
   ask() { const { m, s, m0, s0, r, o } = this, z = new Float64Array(NQ), lost = (this.dry - o.calm) / o.crazy; if (lost > 0 && r() < min(.9, lost)) { for (let i = 0; i < NQ; i++) z[i] = r() * 2 - 1; return z; } const idea = this.mem.length && r() < o.idea, M = idea ? m0 : m, D = idea ? s0 : s; for (let i = 0; i < NQ; i++) { let x = M[i] + D[i] * gauss(r); if (x < -1) x = min(1, -2 - x); if (x > 1) x = max(-1, 2 - x); z[i] = x; } return z; }
-  // R: seconds of purr that were heard
+  // R: how much purr arrived in the palm (strength times seconds)
   tell(z, R) {
     const { o, mem, m, s } = this; this.n++; for (const e of mem) e[0] *= o.fade; this.dry = R > .05 ? 0 : this.dry + 1; if (R > .05) { mem.push([R, z]); mem.sort((a, b) => b[0] - a[0]); if (mem.length > 24) mem.pop(); }
     const E = mem.slice(0, o.keep), k = E.length; if (!k) return;

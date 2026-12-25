@@ -1,6 +1,8 @@
 // num.js - sine, exp and friends, written out with plus, minus, times, divide and square root only.
 // Browsers calculate these functions with different last digits, and a cat that is startled at 0.7000001 but not at 0.6999999 makes another story out of the same seed.
-// With this file the arm learns exactly the same thing in every browser. The polynomials are the classic ones of fdlibm (Sun Microsystems, 1993, free to use).
+// With this file the arm learns exactly the same thing in every browser. The polynomials are the classic ones of fdlibm:
+// Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved. Developed at SunPro, a Sun Microsystems, Inc. business.
+// Permission to use, copy, modify, and distribute this software is freely granted, provided that this notice is preserved.
 const { sqrt, abs, round } = Math;
 const A1 = 1.57079632673412561417e+00, A2 = 6.07710050650619224932e-11, I2 = 6.36619772367581382433e-01;
 const ks = (x) => { const z = x * x; return x + x * z * (-1.66666666666666324348e-01 + z * (8.33333333332248946124e-03 + z * (-1.98412698298579493134e-04 + z * (2.75573137070700676789e-06 + z * (-2.50507602534068634195e-08 + z * 1.58969099521155010221e-10))))); };
