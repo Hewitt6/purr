@@ -1,0 +1,45 @@
+// yours.js - the page on which a visitor makes up a cat: the fur itself is the form. What a place means is painted on it, red: it loves that, blue: leave that alone.
+import * as THREE from 'three'; import { BLANK, COATS, LINES, STEPS, catOf, clean, code, read, written } from './mine.js'; import { ZONES } from './cat.js'; import { pick, stain } from './paint.js';
+const WORD = { 1: 'loves it', 0: 'does not mind', '-1': 'leave that alone' }, { min, max, abs, exp } = Math, SIDE = -.95; // how it sits at first: from the side one sees most of its places
+export class Yours {
+  // o: { ink, show, onchange }
+  constructor({ ink, show, say }) {
+    this.ink = ink; this.show = show; this.say = say; this.linked = read(location.hash); this.o = this.linked || BLANK(); this.val = new Float64Array(ZONES.length); this.on = this.up = this.go = false; this.k = 0; this.over = -1; this.turn = SIDE; this.dirty = true; this.box = document.querySelector('#mine'); this.tip = document.querySelector('#tip'); this.build(); this.hands();
+    addEventListener('hashchange', () => { const o = read(location.hash); if (o && code(o) !== code(this.o)) { this.take(o); this.onlink?.(); } });
+  }
+  build() {
+    const { box, ink } = this, el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; }, small = innerWidth < 760; box.innerHTML = '';
+    const who = el('div', 'who'), nm = this.nm = el('input'); Object.assign(nm, { type: 'text', maxLength: 14, placeholder: 'its name', autocomplete: 'off', spellcheck: false }); nm.setAttribute('aria-label', 'name of the cat'); nm.oninput = () => { this.o.name = clean(nm.value); this.save(); }; nm.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') nm.blur(); };
+    const co = el('div', 'coats'); co.setAttribute('role', 'radiogroup'); co.setAttribute('aria-label', 'coat'); this.coats = ['ginger', 'white', 'black'].map((n, i) => { const b = el('button', n); b.setAttribute('role', 'radio'); b.setAttribute('aria-label', n); b.onclick = () => { this.o.coat = i; this.save(); }; co.appendChild(b); return b; }); who.append(nm, co);
+    const map = el('div', 'map'); this.text = el('p', 'say'); this.text.setAttribute('aria-live', 'polite'); const zs = el('div', 'zs'); this.tags = ZONES.map((n, k) => { const b = el('button', '', n); b.onclick = () => this.paint(k, this.next(k)); b.onpointerenter = () => { this.over = k; this.dirty = true; }; b.onpointerleave = () => { this.over = -1; this.dirty = true; }; zs.appendChild(b); return b; }); const w = el('button', 'wash', 'wash it off'); w.onclick = () => { this.o.z.fill(0); this.save(); }; zs.appendChild(w); map.append(this.text, zs);
+    const li = el('div', 'lines'); this.lines = LINES.map(([a, b], i) => { const l = el('label', '', `<span>${a}</span><input type="range" min="0" max="${STEPS}" step="1" aria-label="${a} to ${b}"><span>${b}</span>`), r = l.querySelector('input'); r.oninput = () => { this.o.s[i] = +r.value; this.save(); }; r.onkeydown = (e) => e.stopPropagation(); li.appendChild(l); return r; });
+    const end = el('div', 'end'), go = el('button', 'go', ink('let it learn', small ? 11.5 : 13, 2)); go.setAttribute('aria-label', 'let it learn'); go.onclick = () => { nm.blur(); this.go = true; }; const ln = el('button', 'ln', 'copy the link'); ln.onclick = () => this.copy(ln); end.append(go, ln); box.append(who, map, li, end); this.fill();
+  }
+  // all marks on the page from the cat as it is now
+  fill() { const { o } = this; if (document.activeElement !== this.nm) this.nm.value = o.name; this.coats.forEach((b, i) => { b.setAttribute('aria-checked', String(i === o.coat)); b.tabIndex = i === o.coat ? 0 : -1; }); this.lines.forEach((r, i) => { r.value = o.s[i]; }); this.tags.forEach((b, k) => { b.className = o.z[k] > 0 ? 'y' : o.z[k] < 0 ? 'n' : ''; b.setAttribute('aria-label', `${ZONES[k]}: ${WORD[o.z[k]]}`); }); this.words(); this.dirty = true; }
+  words(t) { this.text.innerHTML = t ? '' : 'Touch the cat: once, <b class="y">it loves that</b>. Twice, <b class="n">leave that alone</b>. Drag beside it to turn it.'; if (t) this.text.textContent = t; }
+  take(o) { this.o = o; this.fill(); }
+  save() { this.fill(); try { history.replaceState(null, '', '#cat=' + code(this.o)); } catch { /* a page inside a page may not do that */ } }
+  copy(b) { const url = location.href.split('#')[0] + '#cat=' + code(this.o), ok = () => { b.textContent = 'copied'; setTimeout(() => { b.textContent = 'copy the link'; }, 1800); }, hand = () => { const t = document.createElement('textarea'); t.value = url; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); let r = false; try { r = document.execCommand('copy'); } catch { r = false; } t.remove(); if (r) ok(); else prompt('The link to this cat', url); }; if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(ok, hand); else hand(); }
+  next(k) { const v = this.o.z[k]; return v === 0 ? 1 : v === 1 ? -1 : 0; }
+  // what a place means, and what the cat has to say about it
+  paint(k, v) { if (this.o.z[k] === v) return; this.o.z[k] = v; this.save(); const D = this.show().D; if (!D.actor) return; if (v > 0) { D.act('slow', 1.7); this.say('chirp', .5); } else if (v < 0) { D.act('shake', .7); this.say('huff', .7); } else this.say('pat', .3); }
+  // ---- the pointer on the stage ----
+  ray(e) { const S = this.show(), cam = S.S.cam, r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); const v = S.shown; if (!v) return null; const M = v.group.matrixWorld.clone().invert(), o = r.ray.origin.applyMatrix4(M), d = r.ray.direction.transformDirection(M); return { v, o: o.toArray(), d: d.toArray() }; }
+  hands() {
+    const c = document.querySelector('#c'); let hold = null; const say = (e, k) => { this.tip.hidden = k < 0; if (k >= 0) { this.tip.textContent = ZONES[k] + (this.o.z[k] ? ': ' + WORD[this.o.z[k]] : ''); this.tip.style.transform = `translate(${min(innerWidth - 190, e.clientX + 16)}px,${max(8, e.clientY - 40)}px)`; } };
+    const see = (e) => { const r = this.ray(e); if (!r) return -1; const h = pick(r.v, r.o, r.d), t = h ? h.t - .10 : hypot3(r.o) * .8, a = this.show().D.actor; if (a) a.look = [0, 1, 2].map((i) => r.o[i] + r.d[i] * t); return h ? h.k : -1; };
+    c.addEventListener('pointerdown', (e) => { if (!this.up) return; e.stopPropagation(); this.nm.blur(); const k = see(e); try { c.setPointerCapture(e.pointerId); } catch { /* a test without a real pointer */ } if (k < 0) { hold = { x: e.clientX, d: this.turn }; c.style.cursor = 'grabbing'; return; } const v = this.next(k); hold = { v, k }; this.paint(k, v); this.over = k; say(e, k); });
+    c.addEventListener('pointermove', (e) => { if (!this.up) return; if (hold && hold.v === undefined) { this.turn = hold.d - (e.clientX - hold.x) * .0105; return; } const k = see(e); if (hold && k >= 0 && k !== hold.k) { hold.k = k; this.paint(k, hold.v); } if (e.pointerType === 'mouse' || hold) { if (k !== this.over) { this.over = k; this.dirty = true; } say(e, k); c.style.cursor = k < 0 ? 'grab' : 'pointer'; } });
+    const up = () => { if (hold && this.up) { c.style.cursor = ''; if (matchMedia('(pointer: coarse)').matches) setTimeout(() => { if (!hold) { this.tip.hidden = true; this.over = -1; this.dirty = true; } }, 900); } hold = null; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('pointerleave', () => { if (this.up && !hold) { this.tip.hidden = true; this.over = -1; this.dirty = true; const a = this.show().D.actor; if (a) a.look = null; } });
+  }
+  open() { this.go = false; this.up = true; this.box.hidden = false; this.box.getBoundingClientRect(); this.fill(); }
+  close() { this.up = false; this.tip.hidden = true; this.over = -1; this.dirty = true; document.querySelector('#c').style.cursor = ''; }
+  get height() { const k = this.k; return this.box.hidden ? 0 : this.box.offsetHeight * k * k * (3 - 2 * k); }
+  // every picture: the page comes and goes, the paint runs into the fur
+  tick(dt) {
+    const g = this.up ? 1 : 0; if (this.k !== g) { this.k = g > this.k ? min(1, this.k + dt * 2.1) : max(0, this.k - dt * 2.6); if (!this.k) this.box.hidden = true; this.box.style.transform = `translateY(${(this.box.offsetHeight - this.height).toFixed(1)}px)`; }
+    const S = this.show(), D = S.D, v = D.show && this.on ? S.view(D.name) : null; if (this.v && this.v !== v) { this.v.coat.dye(null); this.v = null; } if (!v) return; let go = this.v !== v || this.dirty; this.v = v; const f = 1 - exp(-dt * 7); for (let i = 0; i < this.val.length; i++) { const t = this.o.z[i] || (i === this.over && this.up ? .22 : 0), e = t * (i === this.over && this.up && this.o.z[i] ? 1 : .92) - this.val[i]; if (abs(e) > .004) { this.val[i] += e * f; go = true; } } if (go) { this.dirty = false; stain(v, catOf(this.o), this.val); }
+  }
+}
+const hypot3 = (a) => Math.hypot(...a); void COATS; void written;

@@ -1,0 +1,38 @@
+// look.js - how the fur of each cat looks: length, thickness and colour of the hair at every place.
+// Places are given in the resting pose: p in metres, u from nose (0) to tail (1), a around the body (0 back, +-1 belly), h the same place in centimetres of the head.
+const { sin, cos, min, max, abs, PI, floor, sqrt, hypot, exp } = Math, TAU = PI * 2;
+export const sm = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+const hash = (x, y, z) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177)) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+export function noise(x, y, z) { const X = floor(x), Y = floor(y), Z = floor(z); x -= X; y -= Y; z -= Z; const u = x * x * (3 - 2 * x), v = y * y * (3 - 2 * y), w = z * z * (3 - 2 * z), q = (i, j, k) => hash(X + i, Y + j, Z + k), m = (a, b, t) => a + (b - a) * t; return m(m(m(q(0, 0, 0), q(1, 0, 0), u), m(q(0, 1, 0), q(1, 1, 0), u), v), m(m(q(0, 0, 1), q(1, 0, 1), u), m(q(0, 1, 1), q(1, 1, 1), u), v), w) * 2 - 1; }
+export const rgb = (hex) => [16, 8, 0].map((s) => { const c = (hex >> s & 255) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+// distance from a point to a line of points
+const way = (h, L) => { let d = 9; for (let i = 0; i < L.length - 1; i++) { const a = L[i], b = L[i + 1], z = abs(h[2]), X = b[0] - a[0], Y = b[1] - a[1], Z = b[2] - a[2], t = min(1, max(0, ((h[0] - a[0]) * X + (h[1] - a[1]) * Y + (z - a[2]) * Z) / (X * X + Y * Y + Z * Z))); d = min(d, hypot(h[0] - a[0] - X * t, h[1] - a[1] - Y * t, z - a[2] - Z * t)); } return d; };
+// the marks of a tabby on the head. The points are pulled onto the skin of this very head by marks(f)
+const LINES = { M1: [[2.3, 1.75, .30], [1.6, 2.9, .42], [.2, 4.0, .55], [-2.2, 4.1, .62], [-4.2, 3.0, .7]], M2: [[2.05, 2.05, 1.05], [1.3, 2.9, 1.30], [-.2, 3.8, 1.55], [-2.4, 3.8, 1.75], [-4.2, 2.6, 1.8]], M3: [[2.05, 2.05, 1.05], [2.45, 1.45, .55], [2.3, 1.75, .30]], C1: [[1.35, .25, 3.0], [-.4, -.1, 3.9], [-2.6, -.7, 3.9], [-4.2, -1.2, 3.0]], C2: [[1.6, -1.0, 2.8], [.2, -1.75, 3.6], [-1.6, -2.4, 3.6], [-3.4, -2.7, 2.6]], BR: [[2.7, 1.0, .30], [3.4, .3, .28]], E1: [[2.4, 1.9, 1.75], [1.3, 2.35, 2.3], [-.2, 2.6, 2.9]] };
+export function marks(f, grad) { const o = {}; for (const k in LINES) { const L = LINES[k], P = []; for (let i = 0; i < L.length - 1; i++) for (let j = 0; j < 4; j++) { let p = [0, 1, 2].map((a) => L[i][a] + (L[i + 1][a] - L[i][a]) * j / 4); for (let t = 0; t < 6; t++) { const d = f(...p), g = grad(f, ...p); p = p.map((x, a) => x - g[a] * d); } P.push(p); } o[k] = P; } return o; }
+export const LOOK = {
+  dumpling: { base: rgb(0xD48A45), dark: rgb(0x9C4F1E), light: rgb(0xF4E3C8), nose: rgb(0xC9786A), skin: rgb(0xD9A08C), iris: [rgb(0xD9B93A), rgb(0x6F8A2C)], rim: rgb(0x5a3020), long: 1, stripes: 1, white: 1, n: 1 },
+  duchess: { base: rgb(0xE8E4DD), dark: rgb(0x99938D), light: rgb(0xFAF7F1), nose: rgb(0xB9766C), skin: rgb(0xD8A89C), iris: [rgb(0xE8933A), rgb(0xA6501C)], rim: rgb(0x2a2320), long: 1.9, ruff: 1, ribbon: 1, stripes: .30, white: .85, n: 1 },
+  nobody: { base: rgb(0x211E20), dark: rgb(0x120F12), light: rgb(0x3A3436), nose: rgb(0x2a2022), skin: rgb(0x5a4444), iris: [rgb(0xE6D24A), rgb(0x9FA83A)], rim: rgb(0x0c0a0a), long: .72, stripes: .25, white: 0, whisk: [104, 98, 96, 255], edge: 1.1, n: 1 },
+};
+// everything about the hair at one place. o: { p, u, a, n, w: weights trunk head ear foreleg hindleg tail, h, kind: 0 body 1 head 2 ear 3 lid }
+export function hairAt(L, o, r, Q) {
+  const { p, u, a, h, w, kind, n, thigh = 0, blade = 0 } = o, limb = min(1, thigh * 1.3 + blade * .6), N = noise(p[0] * 26, p[1] * 26, p[2] * 26), N2 = noise(p[0] * 70 + 9, p[1] * 70, p[2] * 70), LL = L.long; let len, wide, lift = .42, dark = 0, white = 0;
+  const onHead = () => { const x = h[0], y = h[1], z = abs(h[2]); return .34 + .10 * sm(2.4, .4, x) + .85 * sm(1.0, -4.2, x) * LL + 1.25 * sm(1.5, 3.0, z) * sm(1.3, -.9, y) * sm(2.2, .3, x) * LL + 1.35 * sm(-1.2, -2.6, y) * sm(2.6, .2, x) * LL; };
+  if (kind === 1 || kind === 3) { // head
+    const x = h[0], y = h[1], z = abs(h[2]), cheek = sm(1.5, 3.0, z) * sm(1.3, -.9, y) * sm(2.2, .3, x), jaw = sm(-1.2, -2.6, y) * sm(2.6, .2, x), muz = sm(2.2, 3.2, x) * sm(.5, -.4, y);
+    const er = Q.eye ? hypot(x - Q.eye[0], y - Q.eye[1], z - Q.eye[2]) / Q.eye[3] : 9; len = onHead(); len *= .42 + .58 * sm(1.05, 1.75, er); if (muz) len += (.26 - len) * muz; len += .30 * sm(-1.9, -2.5, y) * sm(2.2, 3.2, x); if (kind === 3) len = .24; wide = .024 + .020 * sm(.3, 1.3, len); lift = .34 - .16 * sm(1.7, 1.1, er) + .20 * cheek + .1 * jaw + .16 * muz;
+    const nn = N * .16, k = 1 - muz; dark = max(1 - sm(.16, .36, way(h, Q.M1) + nn * .5), 1 - sm(.16, .36, way(h, Q.M2) + nn * .5), .95 * (1 - sm(.10, .28, way(h, Q.M3))), .7 * (1 - sm(.08, .3, way(h, Q.E1) + nn)), 1 - sm(.16, .40, way(h, Q.C1) + nn), .55 * (1 - sm(.14, .38, way(h, Q.C2) + nn)) * sm(-2.1, -1.3, y), .3 * (1 - sm(.1, .4, way(h, Q.BR)))) * k; if (kind === 3) dark = .10;
+    white = max(muz * sm(-.45, -.85, y), sm(-1.05, -1.85, y + .35 * N + .22 * sm(1.2, 2.4, x) - .16 * sm(2.0, 3.4, z)) * sm(-3.6, -1.4, x), .55 * sm(2.0, 1.55, hypot(x - 1.62, y - .30, z - 1.85)) * sm(.5, -.9, y - .3)); if (kind === 3) white = y < .3 ? .22 : .04;
+  } else if (kind === 2) { len = .30 + .25 * sm(.45, .0, u) * LL; wide = .036; lift = .30; dark = .35 * sm(.55, 1, u); }
+  else { // body
+    const below = sm(.50, .86, abs(a)), front = sm(.45, .34, u), trunk = w[0] + w[1], leg = w[3] + w[4], tail = w[5]; len = trunk * (1.55 + .35 * below + .55 * front * (.4 + .6 * below) * LL + .25 * sm(.4, .30, u)) * (.55 + .45 * LL) + leg * (.55 + .5 * sm(.06, .13, p[1])) * (.6 + .4 * LL) + tail * 1.75 * LL; if (h && w[1] > .01) len += (min(len, onHead() + .15) - len) * sm(0, .45, w[1]); len = max(.35, len * (1 + .14 * N)); wide = .040 + .022 * sm(.5, 1.6, len); lift = .30 + .22 * below + .12 * tail + .10 * front;
+    const q = (u - .33) / .45 * 8.5 + .42 * N + .55 * abs(a), st = sm(.30, .74, .5 + .5 * cos(TAU * q)) * sm(-.55, .05, N2 * .6 + N * .5) * (1 - sm(.60, .80, abs(a))), spine = 1 - sm(.035, .085, abs(a) + .02 * N), bands = sm(.35, .75, .5 + .5 * cos(TAU * (p[1] / .030 + .35 * N))) * sm(.035, .06, p[1]), rings = sm(.28, .66, .5 + .5 * cos(TAU * ((u - .78) / .22 * 6 + .12 * N))); dark = trunk * max(st * .95, spine * .9) + leg * bands * .62 + tail * max(rings * .9, sm(.95, .98, u)); white = trunk * max(sm(.70, .88, abs(a) + .05 * N) * (1 - min(1, thigh * 2)), sm(.46, .38, u) * sm(.56, .74, abs(a) + .06 * N) * (1 - w[1])) + leg * sm(.052, .030, p[1] + .008 * N);
+  }
+  if (L.ruff && kind === 0 && w[0] + w[1] > .3) len += .62 * L.ruff * sm(.44, .33, u) * (.45 + .55 * sm(.25, .7, abs(a)));
+  if (Q.band && kind === 0 && u < .5) { const B = Q.band, v = [p[0] - B.c[0], p[1] - B.c[1], p[2] - B.c[2]], d = v[0] * B.d[0] + v[1] * B.d[1] + v[2] * B.d[2]; if (hypot(...v) < .10) { const k = sm(-.010, -.004, d) * sm(.030, .008, d); len = min(len, len + (.30 + max(0, d - .006) * 62 - len) * k); lift *= 1 - .6 * sm(-.012, -.004, d) * sm(.022, .008, d); } }
+  if (kind === 0 && h) { const t = sm(.32, .2, u); white = white * (1 - t) + t * sm(-1.3, -2.4, h[1] + .3 * N) * sm(-4.2, -2.4, h[0]); }
+  let c = mix(L.base, L.dark, min(1, dark) * L.stripes); c = mix(c, L.light, min(1, white) * L.white); if (kind !== 1 && kind !== 3) c = mix(c, L.light, .06 * (1 - dark)); const v = 1 + .16 * (r - .5) + .08 * N2; void limb; c = c.map((x) => x * v); void n; void sqrt; void exp; void sin;
+  return { len: len * .01, wide: wide * .01, lift, c };
+}

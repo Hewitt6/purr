@@ -1,0 +1,17 @@
+// ear.js - the last try with Dumpling as the pickup in the palm hears it: the raw signal at 1000 samples per second, what the detector makes of it (hear.js, the real one, working while you look), and what the hand does.
+import { Pickup, RATE } from './hear.js'; import { rng } from './sim.js'; import { INK, RED } from './strip.js'; const { min, max, round, floor } = Math;
+export class EarView {
+  constructor(box) { this.box = box; this.cv = document.createElement('canvas'); this.g = this.cv.getContext('2d'); this.cv.style.cssText = 'display:block;width:100%;height:100%'; this.cv.setAttribute('role', 'img'); this.cv.setAttribute('aria-label', 'The signal of the pickup in the palm during one try, and below it what the detector takes for purr'); box.appendChild(this.cv); this.d = null; this.size(); }
+  size() { const r = this.box.getBoundingClientRect(), d = min(2, devicePixelRatio || 1); this.w = max(60, r.width); this.h = max(60, r.height); this.dpr = d; this.cv.width = round(this.w * d); this.cv.height = round(this.h * d); }
+  data(d) { this.d = d; this.p = new Pickup(rng(3)); this.n = 0; this.raw = new Float32Array(500); this.L = new Float32Array(d.S.length); this.rest = 0; }
+  tick(dt) { const d = this.d; if (d) { this.rest += min(.05, dt) * RATE; let n = floor(this.rest); this.rest -= n; const N = d.S.length, per = d.dt * RATE; while (n-- > 0) { const i = floor(this.n / per); if (i >= N) { this.n = 0; this.L.fill(0); break; } this.raw[this.n % 500] = this.p.put(d.S[i], d.N[i], d.M[i]); if (this.n % 50 === 49) this.lev = this.p.listen(); this.L[i] = this.lev || 0; this.n++; } } this.draw(); }
+  draw() {
+    const { g, w, h, d } = this; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h); const f = max(13, min(16, w * .036)), say = (t, x, y, c = INK, a = 'left') => { g.font = `${f}px Georgia, serif`; g.fillStyle = c; g.textAlign = a; g.fillText(t, x, y); }; g.lineJoin = g.lineCap = 'round'; const h1 = h * .36, y1 = f * 1.35 + h1 / 2, y2 = f * 2.9 + h1, h2 = h - y2 - f * 1.7;
+    say('what comes in: half a second', 0, f); say('what it takes for purr', 0, y2 - f * .35); g.strokeStyle = 'rgba(120,160,155,.45)'; g.lineWidth = 1; for (const y of [y1, y2 + h2]) { g.beginPath(); g.moveTo(0, round(y) + .5); g.lineTo(w, round(y) + .5); g.stroke(); } if (!d) return;
+    const i = min(d.S.length - 1, floor(this.n / (d.dt * RATE))), N = d.S.length; g.strokeStyle = INK; g.lineWidth = 1; g.beginPath(); for (let k = 0; k < 500; k++) { const v = this.raw[(this.n + k) % 500]; g.lineTo(k / 499 * w, y1 - max(-1, min(1, v * .55)) * h1 * .5); } g.stroke();
+    g.strokeStyle = RED; g.lineWidth = 2; g.beginPath(); for (let k = 0; k <= i; k++) g.lineTo(k / (N - 1) * w, y2 + h2 - min(1, this.L[k] * 1.5) * h2 * .95); g.stroke(); const x = i / (N - 1) * w; g.fillStyle = RED; g.beginPath(); g.arc(x, y2 + h2 - min(1, this.L[i] * 1.5) * h2 * .95, 3.4, 0, 7); g.fill();
+    // what the hand does: a bar for every stroke
+    g.fillStyle = INK; let from = 0; for (let k = 1; k <= N; k++) if (k === N || d.H[k] !== d.H[from]) { if (d.names[d.H[from]] === 'strokes') { const a = from / (N - 1) * w, b = min(x, k / (N - 1) * w); if (b > a) g.fillRect(a, y2 + h2 + 3, b - a - 1, 3); } from = k; } const now = `the hand ${d.names[d.H[i]]}`; g.font = `${f}px Georgia, serif`; const tw = g.measureText(now).width; say(now, max(0, min(w - tw, x - tw / 2)), h - f * .2); say(this.L[i] > .02 ? `${this.p.hz.toFixed(0)} beats per second` : '', w, y2 - f * .35, RED, 'right');
+  }
+  end() { this.cv.remove(); }
+}

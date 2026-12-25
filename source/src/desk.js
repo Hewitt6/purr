@@ -1,0 +1,8 @@
+// desk.js - hands long jobs to the worker. If a page is not allowed to have one, the jobs are done here in slices of a few milliseconds.
+import CODE from './workercode.js'; import { job } from './work.js'; const open = new Map(), later = () => new Promise((r) => setTimeout(r, 0)), W = {}; let n = 0;
+async function here(name, args, step) { const g = job(name, args); let t = performance.now(), r; while (!(r = g.next()).done) { step?.(r.value); if (performance.now() - t > 9) { await later(); t = performance.now(); } } return r.value; }
+const redo = (kind) => { W[kind] = false; for (const [k, o] of open) if (o.kind === kind) { open.delete(k); here(o.name, o.args, o.step).then(o.yes, o.no); } };
+// one worker for the solids, one for the lesson
+function worker(kind) { if (W[kind] === undefined) { try { if (!CODE) throw 0; const w = W[kind] = new Worker(URL.createObjectURL(new Blob([CODE], { type: 'text/javascript' }))); w.onerror = (e) => { e.preventDefault?.(); redo(kind); }; w.onmessage = ({ data: d }) => { const o = open.get(d.id); if (!o) return; if ('step' in d) o.step?.(d.step); else { open.delete(d.id); 'error' in d ? o.no(new Error(d.error)) : o.yes(d.done); if (name1(o.name)) { w.terminate(); W[kind] = undefined; } } }; } catch { W[kind] = false; } } return W[kind]; }
+const name1 = (s) => s === 'lesson';
+export const ask = (name, args = {}, step) => new Promise((yes, no) => { const kind = name1(name) ? 'lesson' : 'solid', q = worker(kind); if (!q) { later().then(() => here(name, args, step)).then(yes, no); return; } const id = ++n; open.set(id, { kind, name, args, step, yes, no }); q.postMessage({ id, name, args }); });

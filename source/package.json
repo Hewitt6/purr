@@ -1,0 +1,8 @@
+{
+  "name": "purr",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "mkdir -p site && node build.mjs", "prove": "node exp/prove.mjs 50 60", "numbers": "node exp/numbers.mjs" },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}
