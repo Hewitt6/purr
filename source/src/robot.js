@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { PARTS, MM, SPRING, ROD, NAME, see } from './machine.js'; import { mesh } from './solid.js'; import { ARM } from './arm.js';
 const { sin, cos, PI, min, max, abs, sign, hypot } = Math, V = (x, y, z) => new THREE.Vector3(x, y, z), sm = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 let sd = 5; const R = (a = 0, b = 1) => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return a + (b - a) * sd / 4294967296; };
-export const C = (w, h, f, srgb = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+export const C = (w, h, f, srgb = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d', { willReadFrequently: true }), w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 export const COLORS = { teal: 0x1f7a80, cream: 0xe6dac0, black: 0x1c1c20, beech: 0xd3a468, steel: 0x8c949c, brass: 0xc99a48, blue: 0x2f5f9e, green: 0x1f6b45 };
 // ---- the mitten. Frame of the hand, millimetres: x to the finger tips, y to the back of the hand ----
 const ST = [[22, 30, 28, 0], [23, 34.5, 32.5, 0], [27, 36, 34, 0], [44, 35.5, 33.5, 0], [47, 35, 33, 0], [48.5, 32, 30, 0], [62, 30.5, 28, 0], [72, 31.5, 26.5, .5], [86, 37, 25.5, 1], [102, 42, 25.5, 1], [122, 43.5, 25.5, 1], [142, 43, 25, 1], [160, 40, 23.5, .5], [174, 34.5, 20.5, 0], [184, 26, 15.5, 0], [190.5, 15, 9, 0], [193.5, 0, 0, 0]];
